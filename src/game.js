@@ -3,6 +3,13 @@
   const P = PicnicPhysics, { SLING, MAX_PULL, WIDTH, HEIGHT, FLOOR } = P;
   const $ = id => document.getElementById(id);
   const canvas = $('game'), ctx = canvas.getContext('2d');
+  const stops = P.levels.map((level, index) => ({ level, index }));
+  const adventure = stops.filter(({ level }) => !level.quick);
+  const quickPlay = stops.filter(({ level }) => level.quick);
+  const chapters = [...new Set(adventure.map(({ level }) => level.chapter))];
+  // The original save stored level positions in this order.
+  const legacyStickers = ['first-tumble', 'double-delight', 'seesaw-shore', 'bridge-builders', 'snowy-grand-picnic',
+    'tall-tumble', 'three-big-dominoes', 'beach-ball-party', 'apple-picnic', 'rainbow-fruit-roll'];
   let world, pull = { x: 0, y: 0 }, dragging = false, pointerId = null;
   let particles = [], shockwaves = [], trails = [], frameTime = 0, accumulator = 0, clock = 0, lastUI = '';
   let muted = false, audio = null, completed = new Set(), reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -14,12 +21,17 @@
   const heldArrows = new Set(); let spaceDown = false, holdAge = 0;
   try {
     muted = localStorage.getItem('picnic-muted') === 'true';
-    const stored = JSON.parse(localStorage.getItem('picnic-completed') || '[]');
-    if (Array.isArray(stored)) completed = new Set(stored.filter(i => Number.isInteger(i) && i >= 0 && i < P.levels.length));
     const motion = localStorage.getItem('picnic-reduced-motion'); if (motion !== null) reducedMotion = motion === 'true';
     easy = localStorage.getItem('picnic-easy') === 'true';
     const face = localStorage.getItem('picnic-face'); if (cosmetics.includes(face)) cosmetic = face;
   } catch (_) { /* File URLs can disable storage. */ }
+  try {
+    const stored = JSON.parse(localStorage.getItem('picnic-completed') || '[]');
+    if (Array.isArray(stored)) for (const entry of stored) {
+      const id = Number.isInteger(entry) ? legacyStickers[entry] : entry;
+      if (typeof id === 'string' && stops.some(({ level }) => level.id === id)) completed.add(id);
+    }
+  } catch (_) { /* An unreadable album starts empty. */ }
   function save() { try { localStorage.setItem('picnic-muted', muted); localStorage.setItem('picnic-completed', JSON.stringify([...completed])); localStorage.setItem('picnic-reduced-motion', reducedMotion); localStorage.setItem('picnic-easy', easy); localStorage.setItem('picnic-face', cosmetic); } catch (_) {} }
   function keyboardPull() { const a = aimAngle * Math.PI / 180; return { x: -Math.cos(a) * aimPower, y: Math.sin(a) * aimPower }; }
   function aiming() { return world && world.state === 'ready' && $('level-picker').hidden && $('outcome').hidden && !document.hidden && (dragging || easy && keyboardAiming); }
@@ -86,7 +98,7 @@
   }
   function event(e) {
     if (e.type === 'undo') {
-      cancel(); pendingWin = null; $('outcome').hidden = true; $('level-picker').hidden = true;
+      cancel(); pendingWin = null; $('outcome').hidden = true; setPickerOpen(false);
       clearTransientEffects();
       if (undoUI) { turn = undoUI.turn; completed = new Set(undoUI.completed); flowers = undoUI.flowers; animals = undoUI.animals; reactions = undoUI.reactions; save(); }
       undoUI = null; handover = coop ? clock + 1.2 : 0; lastUI = '';
@@ -122,7 +134,7 @@
     if (e.type === 'collect') { tone(660, 0.17); tone(990, 0.22, 'sine', 0.05, 0.08); if (!reducedMotion) { flyingStars.push({ x: e.x, y: e.y, age: 0 }); if (flyingStars.length > 20) flyingStars.shift(); } }
     if (e.type === 'win') {
       cancel();
-      completed.add(world.levelIndex); save();
+      completed.add(world.level.id); save();
       [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'triangle', 0.055, i * 0.11));
       for (let i = 0; i < 6; i++) burst(350 + i * 120, 200 - (i % 2) * 60, ['#e7aa5f', '#7ba77a', '#8bbec7'][i % 3], 18);
       pendingWin = { level: world.levelIndex, age: 0 };
@@ -131,7 +143,7 @@
     syncKeyboardAim(); updateUI();
   }
   function load(index) {
-    cancel(); pendingWin = null; undoUI = null; $('level-picker').hidden = true; $('outcome').hidden = true;
+    cancel(); pendingWin = null; undoUI = null; setPickerOpen(false); $('outcome').hidden = true;
     clearTransientEffects();
     if (world) world.load(index); else world = new P.GameWorld(index, event);
     turn = 1; handover = 0; lastUI = '';
@@ -147,7 +159,10 @@
     }
     $('again-button').hidden = !world.level.quick;
     $('retry-button').textContent = world.level.quick ? '↻ Again!' : '↻ Play again';
-    $('level-number').textContent = String(index + 1).padStart(2, '0'); $('level-name').textContent = world.level.name;
+    const group = world.level.quick ? quickPlay : adventure;
+    $('level-number').textContent = String(group.findIndex(stop => stop.index === index) + 1).padStart(2, '0');
+    $('level-region').textContent = world.level.quick ? 'Quick play' : world.level.chapter;
+    $('level-name').textContent = world.level.name;
     $('live-status').textContent = `${world.level.name}. ${world.initialTargets} star pods. ${world.shotsLeft} balls.`;
     keyboardAiming = true; syncKeyboardAim(); updateUI();
     buildBackground();
@@ -163,7 +178,7 @@
     $('target-counter').textContent = `${world.initialTargets - world.targets().length} / ${world.initialTargets}`;
     $('play-hint').hidden = dragging || ['won', 'lost'].includes(world.state);
     $('play-hint').querySelector('strong').textContent = world.state === 'flying' ? 'Watch the tumble…' : easy ? '↑ ↓ Aim · ← → Power' : 'Pull back. Let go!';
-    $('play-hint').querySelector('small').textContent = world.state === 'flying' ? 'The next ball will be ready soon' : easy ? 'Space to launch · Esc to cancel' : world.launches === 0 ? world.level.hint : 'Knock down the green star pods';
+    $('play-hint').querySelector('small').textContent = world.state === 'flying' ? 'The next ball will be ready soon' : world.level.hint;
     $('power-wrap').hidden = !aiming(); $('angle-readout').hidden = !easy;
     $('cancel-hint').textContent = easy ? 'Space to launch · Esc to cancel' : 'Esc / right-click to cancel';
     $('ammo-picker').hidden = ['won', 'lost'].includes(world.state);
@@ -176,26 +191,57 @@
     $('outcome-icon').textContent = won ? '★' : '↻';
     $('outcome-eyebrow').textContent = won ? 'PICNIC PERFECT' : 'ONE MORE LITTLE TRY';
     $('outcome-title').textContent = won ? 'All stars collected!' : 'Give it another go!';
-    $('outcome-text').textContent = won ? (world.levelIndex === P.levels.findLastIndex(l => !l.quick) ? 'You finished the whole picnic trail. Hooray!' : 'What a lovely little tumble.') : 'Try a different angle. You can do it.';
+    let message = won ? 'What a lovely little tumble.' : 'Try a different angle. You can do it.';
+    if (won && world.levelIndex === adventure.at(-1).index) {
+      message = nextUnfinished() ? 'You reached the snowy finale!' : 'You finished the whole picnic trail. Hooray!';
+    }
+    $('outcome-text').textContent = message;
     $('next-button').hidden = !won;
     $('next-button').textContent = nextLevel() === -1 ? 'Choose a picnic ▦' : 'Next picnic →';
     $('outcome').hidden = false; $('skip-button').hidden = true;
     $('live-status').textContent = won ? 'All stars collected! Level complete.' : 'No balls left. Try again.';
     (world.level.quick || !won ? $('retry-button') : $('next-button')).focus({ preventScroll: true });
   }
-  function nextLevel() { return P.levels.findIndex((l, i) => i > world.levelIndex && !!l.quick === !!world.level.quick); }
+  function nextLevel() {
+    const group = world.level.quick ? quickPlay : adventure;
+    return group.find(({ index }) => index > world.levelIndex)?.index ?? -1;
+  }
+  function nextUnfinished() { return adventure.find(({ level }) => !completed.has(level.id)); }
+  function selectLevel(index) { wakeAudio(); load(index); canvas.focus({ preventScroll: true }); }
+  function levelChoice({ level, index }, number) {
+    const current = index === world.levelIndex;
+    return `<button class="level-choice ${level.theme}${current ? ' current' : ''}" data-level="${index}"${current ? ' aria-current="true"' : ''}>
+      <span class="trail-number">${number}</span><span class="mini-scene" aria-hidden="true">${level.sticker}</span>
+      <strong>${level.name}</strong>${completed.has(level.id) ? '<span class="badge" aria-hidden="true">★</span><span class="sr-only">Completed</span>' : ''}</button>`;
+  }
   function renderLevels() {
-    $('adventure-tab').setAttribute('aria-pressed', String(pickerGroup === 'adventure'));
-    $('quick-tab').setAttribute('aria-pressed', String(pickerGroup === 'quick'));
-    $('level-grid').setAttribute('data-group', pickerGroup);
-    $('level-grid').innerHTML = P.levels.map((l, i) => ({ l, i })).filter(({ l }) => !!l.quick === (pickerGroup === 'quick')).map(({ l, i }) => `<button class="level-choice ${l.theme} ${i === world.levelIndex ? 'current' : ''}" data-level="${i}"><span class="trail-number">${i + 1}</span><span class="mini-scene" aria-hidden="true">${l.sticker}</span>${completed.has(i) ? '<span class="badge" aria-label="Completed">★</span>' : ''}<strong>${l.name}</strong><small>${l.quick ? 'Quick play' : l.theme === 'snow' ? 'Snowy hills' : l.theme === 'beach' ? 'Sunny shore' : 'Garden'} · ${l.shots} balls · ${l.pieces.filter(p => p.target).length} stars</small></button>`).join('');
+    const quick = pickerGroup === 'quick', group = quick ? quickPlay : adventure;
+    const earned = group.filter(({ level }) => completed.has(level.id));
+    const next = nextUnfinished();
+    $('adventure-tab').setAttribute('aria-pressed', String(!quick));
+    $('quick-tab').setAttribute('aria-pressed', String(quick));
+    $('sticker-count').textContent = `${earned.length} / ${group.length} stickers`;
+    $('sticker-album').innerHTML = earned.map(({ level }) => `<span class="sticker" title="${level.name}" role="img" aria-label="${level.name} sticker">${level.sticker}</span>`).join('');
+    $('sticker-album').hidden = !earned.length;
+    $('continue-button').hidden = quick;
+    $('continue-label').textContent = next ? (earned.length ? 'Continue adventure' : 'Start adventure') : 'Replay adventure';
+    $('continue-name').textContent = (next || adventure[0]).level.name;
+    $('level-grid').innerHTML = quick ? `<div class="stop-list">${quickPlay.map((stop, i) => levelChoice(stop, i + 1)).join('')}</div>` :
+      chapters.map(chapter => {
+        const chapterStops = adventure.filter(({ level }) => level.chapter === chapter);
+        return `<section class="trail-chapter"><h3>${chapter}</h3><div class="stop-list">${chapterStops.map(stop => levelChoice(stop, adventure.indexOf(stop) + 1)).join('')}</div></section>`;
+      }).join('');
+    $('level-grid').scrollTop = 0;
+  }
+  function setPickerOpen(open) {
+    $('level-picker').hidden = !open;
+    $('play-area').inert = open;
   }
   function chooseLevels() {
     cancel();
     stopEffectsAudio(); pickerGroup = world.level.quick ? 'quick' : 'adventure';
-    $('sticker-album').innerHTML = P.levels.map((l, i) => `<span class="sticker ${completed.has(i) ? 'earned' : ''}" title="${completed.has(i) ? l.name : 'Complete this stop to earn a sticker'}">${completed.has(i) ? l.sticker : '☆'}</span>`).join('');
     renderLevels();
-    $('level-picker').hidden = false;
+    setPickerOpen(true);
     $('close-levels').focus({ preventScroll: true });
   }
   function cancel() {
@@ -240,7 +286,7 @@
   document.addEventListener('visibilitychange', () => { cancel(); accumulator = 0; frameTime = 0; stopEffectsAudio(); });
   $('cancel-button').onclick = cancel;
   $('restart-button').onclick = $('retry-button').onclick = () => { wakeAudio(); load(world.levelIndex); };
-  $('again-button').onclick = () => { wakeAudio(); load(world.levelIndex); canvas.focus({ preventScroll: true }); };
+  $('again-button').onclick = () => selectLevel(world.levelIndex);
   function undoShot() { wakeAudio(); cancel(); if (world.undo()) canvas.focus({ preventScroll: true }); updateUI(); }
   $('undo-button').onclick = undoShot; $('outcome-undo').onclick = undoShot;
   $('levels-button').onclick = chooseLevels;
@@ -250,9 +296,18 @@
     const b = e.target.closest('[data-face]'); if (!b || !cosmetics.includes(b.dataset.face)) return;
     cancel(); cosmetic = b.dataset.face; save(); updateFaces(); keyboardAiming = true; syncKeyboardAim(); updateUI();
   };
-  $('close-levels').onclick = () => { clearKeys(); $('level-picker').hidden = true; keyboardAiming = true; syncKeyboardAim(); updateUI(); canvas.focus({ preventScroll: true }); };
-  $('level-grid').onclick = e => { const b = e.target.closest('[data-level]'); if (b) { wakeAudio(); load(Number(b.dataset.level)); canvas.focus({ preventScroll: true }); } };
-  $('next-button').onclick = () => { const next = nextLevel(); if (next === -1) chooseLevels(); else load(next); };
+  $('close-levels').onclick = () => {
+    clearKeys(); setPickerOpen(false); keyboardAiming = true; syncKeyboardAim(); updateUI();
+    const outcomeAction = world.level.quick || $('next-button').hidden ? $('retry-button') : $('next-button');
+    ($('outcome').hidden ? canvas : outcomeAction).focus({ preventScroll: true });
+  };
+  $('continue-button').onclick = () => {
+    const next = nextUnfinished();
+    if (next?.index === world.levelIndex && (world.state === 'ready' || world.state === 'flying')) $('close-levels').click();
+    else selectLevel((next || adventure[0]).index);
+  };
+  $('level-grid').onclick = e => { const b = e.target.closest('[data-level]'); if (b) selectLevel(Number(b.dataset.level)); };
+  $('next-button').onclick = () => { const next = nextLevel(); if (next === -1) chooseLevels(); else selectLevel(next); };
   $('skip-button').onclick = () => { world.resolve(); updateUI(); };
   $('ammo-picker').onclick = e => { const b = e.target.closest('[data-type]'); if (b && !dragging) { world.selectProjectile(b.dataset.type); updateUI(); } };
   $('mode-button').onclick = () => { coop = !coop; $('mode-button').textContent = coop ? '2P · Team' : '1P'; $('mode-button').setAttribute('aria-pressed', String(coop)); load(world.levelIndex); };
@@ -271,8 +326,8 @@
   $('mute-button').onclick = toggleMute;
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); cancel(); if (!$('level-picker').hidden) $('close-levels').click(); }
-    if (focusedControl(e)) return;
-    if (easy && $('level-picker').hidden && $('outcome').hidden && !document.hidden && (e.key.startsWith('Arrow') || e.key === ' ' || e.code === 'Space')) {
+    if (!$('level-picker').hidden || focusedControl(e)) return;
+    if (easy && $('outcome').hidden && !document.hidden && (e.key.startsWith('Arrow') || e.key === ' ' || e.code === 'Space')) {
       e.preventDefault();
       if (e.repeat) return;
       if (e.key === ' ' || e.code === 'Space') {
@@ -503,8 +558,9 @@
     drawExtras(); drawSling(true); aim();
     for (const rope of Matter.Composite.allConstraints(world.engine.world)) {
       if (!rope.bodyA || !rope.pointA || rope.length === 0) continue;
-      const b = rope.bodyA, p = rope.pointA;
-      ctx.strokeStyle = '#7d8c72'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.position.x + p.x, b.position.y + p.y); ctx.lineTo(rope.pointB.x, rope.pointB.y); ctx.stroke(); circle(rope.pointB.x, rope.pointB.y, 6, '#a5b393');
+      const start = Matter.Constraint.pointAWorld(rope), anchor = Matter.Constraint.pointBWorld(rope);
+      ctx.strokeStyle = '#7d8c72'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(anchor.x, anchor.y); ctx.stroke();
+      circle(anchor.x, anchor.y, 6, rope.bodyB ? '#338695' : '#a5b393');
     }
     const projectile = world.activeProjectile;
     if (projectile && world.bodies().includes(projectile)) { trails.push({ x: projectile.position.x, y: projectile.position.y, life: .7 }); if (trails.length > 50) trails.shift(); }
@@ -562,11 +618,11 @@
     $('skip-button').hidden = true;
     syncKeyboardAim(); updateUI(); draw(dt); requestAnimationFrame(loop);
   }
-  updateMute(); updateMotion(); updateControls(); updateFaces(); load(0); resize(); window.addEventListener('resize', resize); requestAnimationFrame(loop);
+  updateMute(); updateMotion(); updateControls(); updateFaces(); load((nextUnfinished() || adventure[0]).index); resize(); window.addEventListener('resize', resize); requestAnimationFrame(loop);
   // Read-only diagnostics for playtests; normal controls use exactly the same simulator.
   window.picnic = Object.freeze({ snapshot: () => world.snapshot(), getPull: () => ({ ...pull, dragging }),
     getAim: () => ({ easy, angle: aimAngle, power: aimPower, aiming: aiming(), held: [...heldArrows], spaceDown }),
     diagnostics: () => ({ audioState: audio ? audio.state : 'not-started', muted, reducedMotion, coop, turn, tensionActive: !!tension,
-      slowMotion: clock < slowUntil, pendingWinAge: pendingWin && pendingWin.age, completed: [...completed], particles: particles.length, pixelWidth: canvas.width,
+      slowMotion: clock < slowUntil, pendingWinAge: pendingWin && pendingWin.age, completed: stops.filter(({ level }) => completed.has(level.id)).map(({ index }) => index), particles: particles.length, pixelWidth: canvas.width,
       cosmetic, effectSounds: effectAudio.size, flowers: flowers.map(f => ({ ...f })), animals: animals.map(a => ({ animal: a.animal, x: a.x, y: a.y, revealed: a.revealed })), reactions: reactions.length }) });
 })();

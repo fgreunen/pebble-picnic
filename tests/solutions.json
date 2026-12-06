@@ -1,188 +1,79 @@
 [
   [
-    {
-      "type": "pebble",
-      "pull": [
-        -32,
-        56
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -96,
-        -24
-      ],
-      "wait": 6000
-    }
+    { "type": "pebble", "pull": [-96, 8], "wait": 4200 }
   ],
   [
-    {
-      "type": "pebble",
-      "pull": [
-        -40,
-        72
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "heavy",
-      "pull": [
-        -96,
-        8
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -48,
-        48
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -40,
-        56
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "bouncy",
-      "pull": [
-        -64,
-        -24
-      ],
-      "wait": 6000
-    }
+    { "type": "pebble", "pull": [-56, 32], "wait": 4200 }
   ],
   [
-    {
-      "type": "heavy",
-      "pull": [
-        -88,
-        0
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -56,
-        16
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "heavy",
-      "pull": [
-        -80,
-        8
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -48,
-        56
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -96,
-        16
-      ],
-      "wait": 6000
-    }
+    { "type": "pebble", "pull": [-56, 48], "wait": 4200 },
+    { "type": "pebble", "pull": [-96, 48], "wait": 4200 }
   ],
   [
-    {
-      "type": "bomb",
-      "pull": [
-        -64,
-        40
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "heavy",
-      "pull": [
-        -96,
-        8
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "heavy",
-      "pull": [
-        -96,
-        24
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -96,
-        -16
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -40,
-        64
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -40,
-        64
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -96,
-        16
-      ],
-      "wait": 6000
-    }
+    { "type": "pebble", "pull": [-40, 72], "wait": 6000 },
+    { "type": "heavy", "pull": [-96, 8], "wait": 6000 },
+    { "type": "pebble", "pull": [-48, 48], "wait": 6000 },
+    { "type": "pebble", "pull": [-40, 56], "wait": 6000 },
+    { "type": "bouncy", "pull": [-64, -24], "wait": 6000 }
   ],
   [
-    {
-      "type": "heavy",
-      "pull": [
-        -64,
-        32
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "pebble",
-      "pull": [
-        -96,
-        -8
-      ],
-      "wait": 6000
-    },
-    {
-      "type": "bomb",
-      "pull": [
-        -96,
-        24
-      ],
-      "wait": 6000
-    }
+    { "type": "heavy", "pull": [-88, 8], "wait": 4200 },
+    { "type": "heavy", "pull": [-96, -8], "wait": 4200 },
+    { "type": "pebble", "pull": [-96, -16], "wait": 4200 }
+  ],
+  [
+    { "type": "heavy", "pull": [-90, 12], "wait": 4200 },
+    { "type": "pebble", "pull": [-96, 24], "wait": 4200 },
+    { "type": "pebble", "pull": [-56, 48], "wait": 4200 }
+  ],
+  [
+    { "type": "bouncy", "pull": [-93, 24], "wait": 4200 },
+    { "type": "heavy", "pull": [-88, 24], "wait": 4200 }
+  ],
+  [
+    { "type": "heavy", "pull": [-88, 0], "wait": 6000 },
+    { "type": "pebble", "pull": [-56, 16], "wait": 6000 },
+    { "type": "heavy", "pull": [-80, 8], "wait": 6000 },
+    { "type": "pebble", "pull": [-48, 56], "wait": 6000 },
+    { "type": "pebble", "pull": [-96, 16], "wait": 6000 }
+  ],
+  [
+    { "type": "heavy", "pull": [-83, 2], "wait": 4200 },
+    { "type": "heavy", "pull": [-72, 32], "wait": 4200 },
+    { "type": "pebble", "pull": [-72, 32], "wait": 4200 }
+  ],
+  [
+    { "type": "bomb", "pull": [-96, 24], "wait": 6000 },
+    { "type": "heavy", "pull": [-32, 72], "wait": 6000 },
+    { "type": "pebble", "pull": [-96, -24], "wait": 6000 },
+    { "type": "heavy", "pull": [-48, 40], "wait": 6000 },
+    { "type": "pebble", "pull": [-96, -16], "wait": 6000 },
+    { "type": "pebble", "pull": [-88, 24], "wait": 6000 }
+  ],
+  [
+    { "type": "pebble", "pull": [-72, 8], "wait": 4200 },
+    { "type": "pebble", "pull": [-96, -24], "wait": 4200 }
+  ],
+  [
+    { "type": "bouncy", "pull": [-61, -16], "wait": 4200 },
+    { "type": "heavy", "pull": [-88, 24], "wait": 4200 },
+    { "type": "pebble", "pull": [-64, 40], "wait": 4200 },
+    { "type": "pebble", "pull": [-64, 40], "wait": 4200 },
+    { "type": "bouncy", "pull": [-32, 56], "wait": 4200 },
+    { "type": "pebble", "pull": [-80, 24], "wait": 4200 }
+  ],
+  [
+    { "type": "heavy", "pull": [-78, 36], "wait": 4200 },
+    { "type": "heavy", "pull": [-24, 88], "wait": 4200 },
+    { "type": "bouncy", "pull": [-40, 48], "wait": 4200 }
+  ],
+  [
+    { "type": "heavy", "pull": [-64, 40], "wait": 4200 },
+    { "type": "heavy", "pull": [-56, 40], "wait": 4200 }
+  ],
+  [
+    { "type": "heavy", "pull": [-64, 32], "wait": 6000 },
+    { "type": "pebble", "pull": [-96, -8], "wait": 6000 },
+    { "type": "bomb", "pull": [-96, 24], "wait": 6000 }
   ]
 ]

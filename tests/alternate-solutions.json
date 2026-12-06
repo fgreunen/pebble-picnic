@@ -1,0 +1,24 @@
+{
+  "lantern-lane": [
+    { "type": "bomb", "pull": [-56, 40], "wait": 4200 }
+  ],
+  "ice-arch": [
+    { "type": "heavy", "pull": [-56, 32], "wait": 4200 },
+    { "type": "pebble", "pull": [-56, 48], "wait": 4200 },
+    { "type": "pebble", "pull": [-80, 24], "wait": 4200 },
+    { "type": "pebble", "pull": [-24, 88], "wait": 4200 },
+    { "type": "bouncy", "pull": [-24, 88], "wait": 4200 }
+  ],
+  "ribbon-bridge": [
+    { "type": "pebble", "pull": [-32, 72], "wait": 4200 },
+    { "type": "heavy", "pull": [-78, 36], "wait": 4200 }
+  ],
+  "snowball-switchback": [
+    { "type": "heavy", "pull": [-78, 30], "wait": 4200 },
+    { "type": "heavy", "pull": [-56, 40], "wait": 4200 }
+  ],
+  "snowy-grand-picnic": [
+    { "type": "bomb", "pull": [-96, 24], "wait": 6000 },
+    { "type": "pebble", "pull": [-88, 8], "wait": 6000 }
+  ]
+}

@@ -97,7 +97,14 @@
           const pointB = support ? { x: p.pivot.x - support.position.x, y: p.pivot.y - support.position.y } : { x: p.pivot.x, y: p.pivot.y };
           Composite.add(this.engine.world, Constraint.create({ bodyA: b, ...(support ? { bodyB: support } : {}), pointB, length: 0, stiffness: 1, damping: .15, render: { visible: false } }));
         }
-        if (p.ropes) p.ropes.forEach(r => Composite.add(this.engine.world, Constraint.create({ bodyA: b, pointA: { ...r.local }, pointB: { ...r.anchor }, length: r.length, stiffness: .95, damping: .15 })));
+        for (const rope of p.ropes || []) {
+          const support = bodiesById.get(rope.support);
+          const anchor = support
+            ? { x: rope.anchor.x - support.position.x, y: rope.anchor.y - support.position.y }
+            : { ...rope.anchor };
+          Composite.add(this.engine.world, Constraint.create({ bodyA: b, bodyB: support,
+            pointA: { ...rope.local }, pointB: anchor, length: rope.length, stiffness: .95, damping: .15 }));
+        }
       });
       this.bindEvents();
       // Warm the stack with damage disabled, then sleep it. All supports remain movable.
@@ -244,13 +251,22 @@
       this.blasts.set(body, { x: body.position.x, y: body.position.y, strength: 12, crate: true });
     }
     removeBody(body) {
-      for (const c of Composite.allConstraints(this.engine.world)) if (c.bodyA === body || c.bodyB === body) Composite.remove(this.engine.world, c);
+      const queue = [body];
+      for (const constraint of Composite.allConstraints(this.engine.world)) {
+        if (constraint.bodyA !== body && constraint.bodyB !== body) continue;
+        const other = constraint.bodyA === body ? constraint.bodyB : constraint.bodyA;
+        if (other && !other.isStatic) {
+          Sleeping.set(other, false);
+          queue.push(other);
+        }
+        Composite.remove(this.engine.world, constraint);
+      }
       Composite.remove(this.engine.world, body);
       // Removing a support produces no impulse to wake sleeping roofs above it.
       // Traverse touching bounds through the whole connected structure. Static
       // ground is excluded, so unrelated towers need not wake. This is only a
       // conservative wake-up pass; Matter still calculates every force/contact.
-      const bodies = this.bodies().filter(b => !b.isStatic), queue = [body], visited = new Set(queue);
+      const bodies = this.bodies().filter(b => !b.isStatic), visited = new Set(queue);
       while (queue.length) {
         const bounds = queue.pop().bounds;
         for (const other of bodies) if (!visited.has(other) && other.bounds.max.x >= bounds.min.x - 5 && other.bounds.min.x <= bounds.max.x + 5 &&

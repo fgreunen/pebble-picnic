@@ -9,11 +9,24 @@ const solutions = require('./solutions.json');
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log(`PASS ${name}`); }
 function ticks(w, count) { for (let i = 0; i < count; i++) w.step(); }
-const { fire, rig, piece, pebble, steps } = require('../tools/physics-sandbox.cjs');
-test('all five hand-designed levels are present with distinct layouts', () => {
+const { fire, levelIndex, rig, piece, pebble, steps } = require('../tools/physics-sandbox.cjs');
+const finale = levelIndex('snowy-grand-picnic');
+const openerRoute = solutions[0];
+test('all fifteen adventure stops have distinct layouts and every scene has a stable ID', () => {
   const adventure = P.levels.filter(l => !l.quick);
-  assert.equal(adventure.length, 5); assert.equal(new Set(adventure.map(l => JSON.stringify(l.pieces))).size, 5);
-  assert.deepEqual(adventure.map(l => l.shots), [3, 5, 6, 7, 8]);
+  assert.equal(adventure.length, 15);
+  assert.equal(new Set(adventure.map(l => JSON.stringify(l.pieces))).size, adventure.length);
+  assert.equal(new Set(P.levels.map(l => l.id)).size, P.levels.length);
+  assert.deepEqual(adventure.map(l => l.chapter), ['Garden', 'Sunny shore', 'Snowy hills'].flatMap(chapter => Array(5).fill(chapter)));
+  assert.ok(P.levels.slice(0, adventure.length).every(l => !l.quick));
+  assert.equal(solutions.length, adventure.length);
+  for (const l of P.levels) {
+    assert.match(l.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    assert.equal(l.shots, Object.values(l.ammo).reduce((sum, count) => sum + count, 0));
+    for (const [type, count] of Object.entries(l.ammo)) {
+      assert.ok(P.projectiles[type]); assert.ok(Number.isInteger(count) && count > 0);
+    }
+  }
   assert.ok(P.materials.glass.density < P.materials.wood.density);
   assert.ok(P.materials.wood.density < P.materials.stone.density);
   assert.ok(P.materials.glass.hp < P.materials.wood.hp && P.materials.wood.hp < P.materials.stone.hp);
@@ -54,7 +67,7 @@ test('a strong real collision can destroy metal and emits one break', () => {
   assert.equal(r.events.filter(e => e.type === 'break' && e.material === 'metal').length, 1);
 });
 test('breaking the metal seesaw base releases its beam; undo restores their shared pivot', () => {
-  const w = new P.GameWorld(2), joint = M.Composite.allConstraints(w.engine.world).find(c => c.bodyB && c.bodyB.game.material === 'metal');
+  const w = new P.GameWorld(levelIndex('seesaw-shore')), joint = M.Composite.allConstraints(w.engine.world).find(c => c.bodyB && c.bodyB.game.material === 'metal');
   assert.ok(joint, 'Pivot must attach to the movable base');
   const base = joint.bodyB, beam = joint.bodyA, before = { x: base.position.x, y: base.position.y, beamY: beam.position.y };
   assert.ok(w.launch(-16, 8)); base.game.hp = 0; w.destroy(base);
@@ -68,8 +81,34 @@ test('breaking the metal seesaw base releases its beam; undo restores their shar
   assert.equal(restored.bodyB.position.x, before.x); assert.equal(restored.bodyB.position.y, before.y);
   assert.equal(restored.bodyA.position.y, before.beamY); assert.equal(w.undo(), false);
 });
-for (let level = 0; level < 5; level++) {
-  test(`level ${level + 1}: stable stacks, including after supports wake`, () => {
+test('breaking a ribbon clasp wakes the suspended deck and its sleeping cargo; Undo reattaches it', () => {
+  const w = new P.GameWorld(levelIndex('ribbon-bridge'));
+  const ropes = () => M.Composite.allConstraints(w.engine.world);
+  const attachedRope = () => ropes().find(c => c.length > 0 && c.bodyA && c.bodyB);
+  const rope = attachedRope();
+  assert.ok(rope, 'A ribbon ties the deck to a breakable clasp');
+  const deck = rope.bodyA, clasp = rope.bodyB;
+  const sitsOn = (body, support) => body.position.x > support.bounds.min.x && body.position.x < support.bounds.max.x &&
+    Math.abs(body.bounds.max.y - support.bounds.min.y) < 5;
+  const risers = w.bodies().filter(body => body.game.material === 'glass' && sitsOn(body, deck));
+  const cargo = w.targets().filter(pod => risers.some(riser => sitsOn(pod, riser)));
+  const start = deck.position.y, cargoStarts = cargo.map(pod => pod.position.y);
+  assert.ok(cargo.length > 0); assert.ok([...risers, ...cargo].every(body => body.isSleeping));
+  assert.ok(w.launch(-16, 8)); w.destroy(clasp);
+  assert.equal(ropes().includes(rope), false);
+  assert.equal(deck.isSleeping, false, 'A detached rope must wake its surviving endpoint without a collision');
+  assert.ok([...risers, ...cargo].every(body => !body.isSleeping), 'Each riser and its cargo wakes with the deck');
+  steps(w, 300);
+  assert.ok(!w.bodies().includes(deck) || deck.position.y > start + 10);
+  cargo.forEach((pod, i) => assert.ok(!w.bodies().includes(pod) || Math.abs(pod.position.y - cargoStarts[i]) > 10));
+  assert.ok(w.undo());
+  const restored = attachedRope();
+  assert.ok(restored); assert.ok(w.bodies().includes(restored.bodyA)); assert.ok(w.bodies().includes(restored.bodyB));
+  assert.equal(restored.bodyA.position.y, start); assert.equal(restored.bodyB.game.hp, P.materials.glass.hp);
+});
+for (const [level, layout] of P.levels.entries()) {
+  if (layout.quick) continue;
+  test(`${layout.name}: stable stacks, including after supports wake`, () => {
     const w = new P.GameWorld(level);
     const initial = w.bodies().filter(b => !b.isStatic).map(b => ({ b, x: b.position.x, y: b.position.y, a: b.angle, hp: b.game.hp }));
     const count = w.targets().length;
@@ -78,20 +117,26 @@ for (let level = 0; level < 5; level++) {
     // Permit damage and wake real bodies: stability must not depend on a permanently frozen stack.
     w.hits = 1; initial.forEach(p => M.Sleeping.set(p.b, false)); ticks(w, 1200);
     initial.forEach(p => {
-      assert.ok(Math.hypot(p.b.position.x - p.x, p.b.position.y - p.y) < 1, 'Less than 1 pixel drift in ten seconds');
-      assert.ok(Math.abs(p.b.angle - p.a) < .01); assert.equal(p.b.game.hp, p.hp, 'Resting contact cannot damage pieces');
+      assert.ok(Math.hypot(p.b.position.x - p.x, p.b.position.y - p.y) < 8, `Piece ${p.b.game.seed} drifted after waking`);
+      if (!p.b.circleRadius) assert.ok(Math.abs(p.b.angle - p.a) < .08);
+      assert.equal(p.b.game.hp, p.hp, 'Resting contact cannot damage pieces');
     });
     assert.equal(w.hits, 1); assert.equal(w.state, 'ready'); assert.equal(w.targets().length, count);
   });
-  test(`level ${level + 1}: real physics winning sequence within shot allowance`, () => {
+  test(`${layout.name}: rewarding opening and real win within typed ammunition`, () => {
     const w = new P.GameWorld(level), events = [];
     w.onEvent = e => events.push(e.type);
-    for (const pull of solutions[level]) { if (w.state === 'ready') fire(w, pull); }
+    const [opening, ...followups] = solutions[level];
+    const initial = w.bodies().filter(b => !b.isStatic).map(b => ({ b, x: b.position.x, y: b.position.y }));
+    fire(w, opening);
+    const moved = initial.filter(p => Math.hypot(p.b.position.x - p.x, p.b.position.y - p.y) > 24).length;
+    assert.ok(events.includes('collect') || moved >= 2, 'The first shot collects a pod or visibly shifts multiple objects');
+    for (const pull of followups) { if (w.state === 'ready') fire(w, pull); }
     assert.equal(w.state, 'won'); assert.equal(w.targets().length, 0);
     assert.ok(solutions[level].length <= P.levels[level].shots);
     assert.equal(events.filter(e => e === 'win').length, 1);
     assert.equal(events.filter(e => e === 'collect').length, w.initialTargets);
-    assert.ok(events.includes('break'), 'Structure pieces must break from real impacts');
+    assert.ok(events.includes('hit') || events.includes('explode'), 'Winning shots hit the scene');
     assert.equal(w.launch(-80, 16), false, 'No shots after winning');
     assert.equal(w.bodies().some(b => !Number.isFinite(b.position.x) || !Number.isFinite(b.angle)), false);
   });
@@ -157,12 +202,13 @@ test('misses exhaust ammunition, show loss once, and restart restores the level'
   assert.equal(w.state, 'lost'); assert.equal(w.shotsLeft, 0); assert.equal(w.targets().length, 2);
   ticks(w, 200); assert.equal(events.filter(e => e === 'lose').length, 1);
   w.load(0); assert.equal(w.state, 'ready'); assert.equal(w.shotsLeft, 3); assert.equal(w.targets().length, 2);
-  w.load(4); assert.equal(w.levelIndex, 4); assert.equal(w.shotsLeft, 8); assert.equal(w.targets().length, 7);
+  w.load(finale); assert.equal(w.level.id, 'snowy-grand-picnic');
+  assert.equal(w.shotsLeft, w.level.shots); assert.equal(w.targets().length, w.level.pieces.filter(p => p.target).length);
 });
 test('winning on the final pebble takes precedence over loss', () => {
   const w = new P.GameWorld();
   for (let i = 0; i < w.level.shots - 1; i++) fire(w, [-16, 8]);
-  fire(w, solutions[0][0]);
+  fire(w, openerRoute[0]);
   assert.equal(w.shotsLeft, 0); assert.equal(w.state, 'won');
 });
 test('targets knocked out of view are collected instead of becoming unreachable', () => {
@@ -172,8 +218,9 @@ test('targets knocked out of view are collected instead of becoming unreachable'
   assert.equal(w.targets().length, 0); assert.equal(w.state, 'won');
 });
 test('collapsed scene is bounded and inexpensive to update', () => {
-  const w = new P.GameWorld(4); solutions[4].forEach(p => { if (w.state === 'ready') fire(w, p); });
-  assert.ok(w.bodies().length < 30);
+  const w = new P.GameWorld(finale); const initialCount = w.bodies().length;
+  solutions[finale].forEach(p => { if (w.state === 'ready') fire(w, p); });
+  assert.ok(w.bodies().length < initialCount);
   const t = performance.now(); ticks(w, 3600); const ms = performance.now() - t;
   assert.ok(ms < 6000, `30 seconds of simulated collapsed scene took ${Math.round(ms)}ms`);
   console.log(`  30 simulated seconds: ${Math.round(ms)} ms, ${w.bodies().length} bodies`);

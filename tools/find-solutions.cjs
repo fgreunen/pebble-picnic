@@ -9,8 +9,9 @@ function replay(level, shots) {
   return w;
 }
 const fixtures = JSON.parse(fs.readFileSync(path.join(__dirname, '../tests/solutions.json'), 'utf8'));
-const indexes = process.argv.length === 2 ? P.levels.map((_, i) => i) : process.argv.slice(2).map(Number);
+const indexes = process.argv.length === 2 ? P.levels.flatMap((level, index) => level.quick ? [] : [index]) : process.argv.slice(2).map(Number);
 for (const level of indexes) {
+  if (!P.levels[level] || P.levels[level].quick) throw new Error(`Expected an adventure index, received ${level}`);
   let shots = [];
   for (let i = 0; i < P.levels[level].shots; i++) {
     const current = replay(level, shots), options = [];

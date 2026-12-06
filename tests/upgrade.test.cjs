@@ -29,7 +29,7 @@ test('the final shot waits for late collisions and has a bounded timeout', () =>
   M.Events.on(w.engine, 'afterUpdate', () => { M.Body.setPosition(ball, { x: 400, y: 350 }); M.Body.setVelocity(ball, { x: 5, y: 0 }); });
   ticks(w, 241); assert.equal(w.state, 'flying'); ticks(w, 1450); assert.equal(w.state, 'lost');
 });
-const { rig, piece, pebble, steps, finite } = require('../tools/physics-sandbox.cjs');
+const { rig, piece, pebble, steps, finite, levelIndex } = require('../tools/physics-sandbox.cjs');
 const { createHost } = require('./ui-host.cjs');
 test('ordinary balls transfer momentum without exploding at bomb-strength impacts', () => {
   for (const type of ['pebble', 'heavy', 'bouncy']) {
@@ -39,22 +39,22 @@ test('ordinary balls transfer momentum without exploding at bomb-strength impact
   }
 });
 test('projectile selection respects inventory and bombs are scarce in later levels', () => {
-  assert.ok(P.levels.slice(0, 3).every(l => !l.ammo.bomb));
-  assert.ok(P.levels.slice(3, 5).every(l => l.ammo.bomb === 1));
-  assert.ok(P.levels.filter(l => l.quick).every(l => !l.ammo.bomb));
-  const w = new P.GameWorld(4), initial = w.shotsLeft;
+  assert.ok(P.levels.filter(l => l.chapter === 'Garden').every(l => !l.ammo.bomb));
+  assert.ok(P.levels.filter(l => !l.quick && l.ammo.bomb).length >= 2);
+  assert.ok(P.levels.filter(l => !l.quick && l.ammo.bomb).every(l => l.ammo.bomb === 1));
+  const grand = levelIndex('snowy-grand-picnic'), w = new P.GameWorld(grand), initial = w.shotsLeft;
   assert.equal(w.selectProjectile('invalid'), false); assert.ok(w.selectProjectile('bomb'));
   assert.ok(w.launch(-60, 20)); assert.equal(w.ammo.bomb, 0); assert.equal(w.shotsLeft, initial - 1);
   ticks(w, 241); if (w.state === 'ready') { assert.equal(w.selectProjectile('bomb'), false); assert.ok(w.ammo[w.selectedType] > 0); }
   const mass = {};
-  for (const type of ['pebble', 'heavy', 'bouncy']) { const q = new P.GameWorld(4); q.launch(-40, 16, type); mass[type] = q.activeProjectile.mass; }
+  for (const type of ['pebble', 'heavy', 'bouncy']) { const q = new P.GameWorld(grand); q.launch(-40, 16, type); mass[type] = q.activeProjectile.mass; }
   assert.ok(mass.heavy > mass.pebble * 2); assert.ok(mass.bouncy < mass.pebble);
   assert.ok(P.projectiles.bouncy.restitution > P.projectiles.pebble.restitution);
 });
 test('bouncy balls rebound substantially higher than ordinary pebbles', () => {
   const peaks = {};
   for (const type of ['pebble', 'bouncy']) {
-    const w = new P.GameWorld(4); w.launch(-16, 8, type); const b = w.activeProjectile;
+    const w = new P.GameWorld(levelIndex('snowy-grand-picnic')); w.launch(-16, 8, type); const b = w.activeProjectile;
     M.Body.setPosition(b, { x: 380, y: 540 }); M.Body.setVelocity(b, { x: 0, y: 10 }); M.Body.setAngularVelocity(b, 0);
     let hit = false, peak = 0;
     for (let i = 0; i < 200; i++) { w.step(); if (b.position.y > 575) hit = true; if (hit) peak = Math.max(peak, P.FLOOR - 20 - b.position.y); }
@@ -71,17 +71,17 @@ test('gentle contact leaves a golden crate intact; hard contact starts a bounded
   steps(r.world, 120); assert.equal(r.world.explosions, 3);
 });
 test('broken bridge pieces release their constraints', () => {
-  const w = new P.GameWorld(3), ropes = M.Composite.allConstraints(w.engine.world), deck = ropes[0].bodyA;
+  const w = new P.GameWorld(levelIndex('bridge-builders')), ropes = M.Composite.allConstraints(w.engine.world), deck = ropes[0].bodyA;
   assert.equal(ropes.length, 2); w.destroy(deck); assert.equal(M.Composite.allConstraints(w.engine.world).length, 0);
   ticks(w, 120); assert.ok(finite(w));
 });
 test('removing a support wakes its resting pod instead of leaving it floating', () => {
-  const w = new P.GameWorld(), beam = w.bodies().find(b => b.game.kind === 'piece' && b.game.width === 160), pod = w.targets().find(b => b.position.y < 500);
+  const w = new P.GameWorld(), beam = w.bodies().find(b => b.game.kind === 'piece' && b.game.width >= 100), pod = w.targets().find(b => b.position.y < 500);
   const y = pod.position.y; assert.ok(pod.isSleeping); w.destroy(beam); assert.equal(pod.isSleeping, false);
   ticks(w, 60); assert.ok(pod.position.y > y + 30); assert.ok(finite(w));
 });
 test('support removal propagates wake-up through every floor of a sleeping tower', () => {
-  const w = new P.GameWorld(2), beams = w.bodies().filter(b => b.game.kind === 'piece' && b.game.width === 158).sort((a, b) => b.position.y - a.position.y);
+  const w = new P.GameWorld(levelIndex('seesaw-shore')), beams = w.bodies().filter(b => b.game.kind === 'piece' && b.game.width === 158).sort((a, b) => b.position.y - a.position.y);
   const roof = beams[1], pod = w.targets().find(b => b.position.y < 400), y = roof.position.y;
   assert.ok(roof.isSleeping && pod.isSleeping); w.destroy(beams[0]);
   assert.equal(roof.isSleeping, false); assert.equal(pod.isSleeping, false);
@@ -89,11 +89,11 @@ test('support removal propagates wake-up through every floor of a sleeping tower
   ticks(w, 60); assert.ok(roof.position.y > y + 10); assert.ok(finite(w));
 });
 test('rope simulation cannot mutate level definitions or change the next retry', () => {
-  const original = JSON.stringify(P.levels), w = new P.GameWorld(3);
+  const bridge = levelIndex('bridge-builders'), original = JSON.stringify(P.levels), w = new P.GameWorld(bridge);
   const poses = () => w.bodies().map(b => [b.position.x, b.position.y, b.angle]);
   const initial = poses(); w.launch(-96, 24, 'heavy'); ticks(w, 1200);
   assert.equal(JSON.stringify(P.levels), original);
-  w.load(3); poses().forEach((p, i) => p.forEach((v, j) => assert.ok(Math.abs(v - initial[i][j]) < 1e-7, 'Retry starts with the same geometry')));
+  w.load(bridge); poses().forEach((p, i) => p.forEach((v, j) => assert.ok(Math.abs(v - initial[i][j]) < 1e-7, 'Retry starts with the same geometry')));
 });
 test('victory waits at least 1.7 seconds and preserves the visible collapse', () => {
   const h = createHost(); h.world.targets().forEach(b => h.world.destroy(b)); h.frames(.1);
@@ -148,6 +148,43 @@ test('stickers and motion preferences survive reload; blocked storage still perm
   assert.ok(next.window.picnic.diagnostics().completed.includes(0)); assert.ok(next.get('sticker-album').innerHTML.includes('🌼'));
   assert.ok(next.window.picnic.diagnostics().reducedMotion);
   const blocked = createHost({ storageBlocked: true }); blocked.grab(); blocked.release(); assert.equal(blocked.state().shotsLeft, 2);
+});
+test('all ten legacy stickers survive level reordering and are saved by stable ID', () => {
+  const legacyIds = ['first-tumble', 'double-delight', 'seesaw-shore', 'bridge-builders', 'snowy-grand-picnic',
+    'tall-tumble', 'three-big-dominoes', 'beach-ball-party', 'apple-picnic', 'rainbow-fruit-roll'];
+  const storage = new Map([['picnic-completed', JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, 10, 'first-tumble', 'unknown', null])]]);
+  const h = createHost({ storage });
+  const earned = () => Array.from(h.window.picnic.diagnostics().completed, index => P.levels[index].id).sort();
+  assert.deepEqual(earned(), [...legacyIds].sort());
+  const unfinished = P.levels.findIndex(level => !level.quick && !legacyIds.includes(level.id));
+  assert.equal(h.state().level, unfinished);
+  h.get('levels-button').click();
+  const adventureSize = P.levels.filter(level => !level.quick).length;
+  assert.equal(h.get('sticker-count').textContent, `5 / ${adventureSize} stickers`);
+  assert.equal(h.get('continue-label').textContent, 'Continue adventure');
+  assert.equal(h.get('continue-name').textContent, P.levels[unfinished].name);
+  h.get('quick-tab').click();
+  assert.equal(h.get('continue-button').hidden, true);
+  assert.ok(h.get('sticker-album').innerHTML.includes('Rainbow fruit roll'));
+  h.get('close-levels').click(); h.get('motion-button').click();
+  assert.deepEqual(JSON.parse(storage.get('picnic-completed')).sort(), [...legacyIds].sort());
+  assert.equal(createHost({ storage }).state().level, unfinished);
+});
+test('Continue keeps the active attempt and returns to the unfinished trail from a replay', () => {
+  const h = createHost();
+  h.grab(); h.release(-16, 8);
+  h.get('levels-button').click(); h.frames(3);
+  assert.equal(h.get('play-area').inert, true);
+  assert.equal(h.state().state, 'flying'); assert.equal(h.state().shotsLeft, 2);
+  h.get('continue-button').click();
+  assert.equal(h.get('level-picker').hidden, true); assert.equal(h.get('play-area').inert, false);
+  assert.equal(h.state().state, 'flying'); assert.equal(h.state().shotsLeft, 2);
+  h.chooseLevel(levelIndex('first-tumble')); h.world.targets().forEach(b => h.world.destroy(b)); h.frames(.1);
+  h.chooseLevel(levelIndex('tall-tumble')); h.get('levels-button').click(); h.get('adventure-tab').click();
+  assert.ok(h.get('level-grid').innerHTML.includes('<h3>Garden</h3>'));
+  h.get('continue-button').click();
+  assert.equal(h.state().level, P.levels.findIndex(level => !level.quick && level.id !== 'first-tumble'));
+  assert.equal(h.get('again-button').hidden, true);
 });
 test('reduced motion disables impact time scaling and mute preserves physics', () => {
   const h = createHost(); h.world.emit('hit', { strength: 14, material: 'wood' }); assert.ok(h.window.picnic.diagnostics().slowMotion);

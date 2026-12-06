@@ -16,8 +16,8 @@ You can also open `index.html` directly in Chrome or Edge. Keep `index.html`, `s
 
 ## What's inside
 
-- **Ten handmade scenes:** five Adventure levels across gardens, a beach and snowy hills, plus five short Quick play scenes.
-- **Playful physics:** tumble towers, ramps, dominoes, a seesaw, hanging bridges, rolling fruit and golden chain-reaction crates.
+- **23 handmade scenes.** Explore 15 Adventure levels across the Garden, Sunny shore and Snowy hills, or pick one of eight short Quick play scenes.
+- **Playful physics.** Knock out a porch leg, send beach balls down a relay, swing a bridge from its last rope or set off a trail of golden crates. Different ball types open different routes.
 - **Four finite pebble types:** balanced, heavy, bouncy and a scarce timed bomb. Choosing a type never grants extra ammunition.
 - **Friendly ways to play:** mouse controls, an Easy Mode for arrow keys and Space, unlimited retries and a one-shot Undo.
 - **Solo or shared turns:** switch between one player and a local two-player team using the same mouse or keyboard.
@@ -51,7 +51,9 @@ The ammo icons choose the next pebble. Orange is balanced, blue is heavy, purple
 
 ## Game modes and progress
 
-Open **Levels** to move between the Adventure trail and Quick play. Every level is available from the start. Adventure awards locally saved stickers; Quick play is designed for short, repeatable scenes with an **Again!** button.
+Open **Levels** to browse the three Adventure chapters or switch to **Quick play**. Every stop is available from the start. **Continue adventure** takes you to the first stop without a sticker, and the game opens there when you return. Stickers from the original trail and Quick play scenes carry forward in the same browser.
+
+Use **Again!** to replay a Quick play scene immediately. Try *Peekaboo porch* for a hidden animal, *Bubble drop* for a swinging plank, and *Golden pop* for a chain of bursts.
 
 Click **1P** to enable **2P · Team**. Players alternate only after a real launch and share the same finite ammunition. Cancelling a shot keeps the current player's turn.
 

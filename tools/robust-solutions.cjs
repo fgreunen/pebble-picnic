@@ -23,6 +23,7 @@ const targetWins = process.argv.includes('--quick') ? 7 : 9;
 const requested = process.argv.slice(2).filter(s => !s.startsWith('--'));
 const indexes = requested.length ? requested.map(Number) : solutions.map((_, i) => i);
 for (const level of indexes) {
+  if (!P.levels[level] || P.levels[level].quick) throw new Error(`Expected an adventure index, received ${level}`);
   let sequence = solutions[level], result = assess(level, sequence);
   while (result.wins < targetWins && sequence.length < P.levels[level].shots) {
     const left = { ...P.levels[level].ammo }; sequence.forEach(s => left[s.type]--);

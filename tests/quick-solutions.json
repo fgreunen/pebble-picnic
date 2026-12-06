@@ -1,7 +1,28 @@
 {
-  "5": [{ "type": "pebble", "pull": [-40, 8], "wait": 10000 }],
-  "6": [{ "type": "pebble", "pull": [-40, 40], "wait": 10000 }],
-  "7": [{ "type": "pebble", "pull": [-88, 16], "wait": 10000 }],
-  "8": [{ "type": "pebble", "pull": [-80, 16], "wait": 12500 }, { "type": "pebble", "pull": [-40, -16], "wait": 10000 }],
-  "9": [{ "type": "pebble", "pull": [-72, 24], "wait": 12500 }, { "type": "pebble", "pull": [-40, -16], "wait": 10000 }]
+  "tall-tumble": [
+    { "type": "pebble", "pull": [-40, 8], "wait": 10000 }
+  ],
+  "three-big-dominoes": [
+    { "type": "pebble", "pull": [-40, 40], "wait": 10000 }
+  ],
+  "beach-ball-party": [
+    { "type": "pebble", "pull": [-88, 16], "wait": 10000 }
+  ],
+  "apple-picnic": [
+    { "type": "pebble", "pull": [-80, 16], "wait": 12500 },
+    { "type": "pebble", "pull": [-40, -16], "wait": 10000 }
+  ],
+  "rainbow-fruit-roll": [
+    { "type": "pebble", "pull": [-72, 24], "wait": 12500 },
+    { "type": "pebble", "pull": [-40, -16], "wait": 10000 }
+  ],
+  "peekaboo-porch": [
+    { "type": "pebble", "pull": [-90, 0], "wait": 4200 }
+  ],
+  "bubble-drop": [
+    { "type": "pebble", "pull": [-72, 40], "wait": 4200 }
+  ],
+  "golden-pop": [
+    { "type": "pebble", "pull": [-90, -18], "wait": 4200 }
+  ]
 }

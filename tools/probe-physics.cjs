@@ -7,13 +7,15 @@ for (const direction of ['approaching', 'separating']) {
   steps(r.world, 1);
   console.log(JSON.stringify({ case: direction, hpLost: block.game.maxHp - block.game.hp, hits: r.events.filter(e => e.type === 'hit').length, explosions: r.events.filter(e => e.type === 'explode').length }));
 }
-for (let level = 0; level < 5; level++) {
-  const sequence = require('../tests/solutions.json')[level];
+const solutions = require('../tests/solutions.json');
+for (const [level, layout] of P.levels.entries()) {
+  if (layout.quick) continue;
+  const sequence = solutions[level];
   let wins = 0;
   for (const dx of [-2, 0, 2]) for (const dy of [-2, 0, 2]) {
     const w = new P.GameWorld(level);
     for (const shot of sequence) { if (w.state === 'won' || w.state === 'lost') break; fire(w, { ...shot, pull: [shot.pull[0] + dx, shot.pull[1] + dy] }); }
     if (w.state === 'won') wins++;
   }
-  console.log(JSON.stringify({ level: level + 1, smallAimVariationsWon: wins, trials: 9 }));
+  console.log(JSON.stringify({ level: level + 1, id: layout.id, smallAimVariationsWon: wins, trials: 9 }));
 }

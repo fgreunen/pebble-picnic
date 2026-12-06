@@ -4,6 +4,12 @@ Completed 11 October 2026, version1.3.0. All T1–T23 implemented and verified: 
 
 T1–T30 are complete. T25–T30 passed focused browser play/presentation checks at normal and 700×820 sizes and the final 12 October 2026 automated checks (154/154 plus nine runner checks). See PROGRESS.md and TESTING.md for evidence and practical limits.
 
+## Adventure expansion — December 2026
+
+- [x] **T31 — Expand the Adventure trail to 15 hand-designed stops.** Keep the opener approachable and use three chapters to introduce arcs, low rebounds, rolling handoffs, seesaws, breakable rope clasps and crate chains. Check stable starts, finite winning routes, nearby aims and alternate snowy routes.
+- [x] **T32 — Expand Quick play from five to eight scenes.** Preserve the original five layouts and add one-shot animal, bubble and chain-reaction payoffs.
+- [x] **T33 — Browse, replay and continue.** Present the trail by chapter, resume at the first unearned sticker and preserve the original ten stickers across the new level order. Keep every level directly selectable.
+
 ## Gameplay and pacing
 
 - [x] **T1 — Let the collapse finish before showing the victory popup.**

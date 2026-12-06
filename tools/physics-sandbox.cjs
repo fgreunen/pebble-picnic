@@ -3,6 +3,11 @@
 'use strict';
 const M = require('../vendor/matter.min.js');
 const P = require('../src/physics.js');
+function levelIndex(id) {
+  const index = P.levels.findIndex(level => level.id === id);
+  if (index < 0) throw new Error(`Unknown picnic ${id}`);
+  return index;
+}
 function rig({ gravity = 0, sleeping = false } = {}) {
   const events = [], world = new P.GameWorld(0, e => events.push(e));
   M.Composite.clear(world.engine.world, false); M.Engine.clear(world.engine);
@@ -42,4 +47,4 @@ function finite(world) {
 }
 function momentum(bodies) { return bodies.reduce((p, b) => ({ x: p.x + b.mass * M.Body.getVelocity(b).x, y: p.y + b.mass * M.Body.getVelocity(b).y }), { x: 0, y: 0 }); }
 function energy(bodies) { return bodies.reduce((s, b) => { const v = M.Body.getVelocity(b), w = M.Body.getAngularVelocity(b); return s + .5 * b.mass * (v.x ** 2 + v.y ** 2) + .5 * b.inertia * w ** 2; }, 0); }
-module.exports = { M, P, rig, piece, pebble, steps, fire, finite, momentum, energy };
+module.exports = { M, P, levelIndex, rig, piece, pebble, steps, fire, finite, momentum, energy };

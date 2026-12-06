@@ -1,7 +1,7 @@
 'use strict';
 // Read-only recovery search; fork full production snapshots, then verify printed routes fresh.
-const {P,M,fire}=require('./physics-sandbox.cjs');
-const level=Number(process.argv[2]||1);
+const {P,M,fire,levelIndex}=require('./physics-sandbox.cjs');
+const level=process.argv[2] === undefined ? levelIndex('double-delight') : Number(process.argv[2]);
 const routeName=process.argv[3];
 let sequence=routeName?require('../tests/projectile-routes.test.cjs').routes[routeName].map(s=>({...s,pull:[...s.pull]})):require('../tests/solutions.json')[level].map(s=>({...s,pull:[...s.pull]}));
 const deltas=[-2,0,2].flatMap(x=>[-2,0,2].map(y=>[x,y]));

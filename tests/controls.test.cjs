@@ -3,6 +3,7 @@
 'use strict';
 const vm = require('node:vm'), fs = require('node:fs'), assert = require('node:assert/strict');
 const P = require('../src/physics.js'), M = require('../vendor/matter.min.js');
+const { levelIndex } = require('../tools/physics-sandbox.cjs');
 class Node {
   constructor(id = '') { this.id = id; this.hidden = true; this.style = {}; this.listeners = {}; this.attrs = {}; this.children = {}; this.captured = new Set(); }
   addEventListener(name, fn) { (this.listeners[name] ||= []).push(fn); }
@@ -67,16 +68,19 @@ test('quick restart works in flight and keyboard retry restores ammunition', () 
   reset(); assert.equal(state().shotsLeft, 3); assert.equal(state().state, 'ready');
   grab(); release(); window.emit('keydown', { key: 'r' }); assert.equal(state().shotsLeft, 3);
 });
-test('level picker shows all five levels, cancels aim and loads selected level', () => {
+test('level picker lists the current chapter, cancels aim and loads a different stop', () => {
+  const index = levelIndex('double-delight'), level = P.levels[index];
   grab(); get('levels-button').click(); assert.equal(window.picnic.getPull().dragging, false);
-  assert.equal(get('level-picker').hidden, false); assert.ok(get('level-grid').innerHTML.includes(P.levels[4].name));
-  get('level-grid').onclick({ target: { closest: () => ({ dataset: { level: '4' } }) } });
-  assert.equal(state().level, 4); assert.equal(state().shotsLeft, 8); assert.equal(state().targets, 7);
+  assert.equal(get('level-picker').hidden, false); assert.ok(get('level-grid').innerHTML.includes(level.name));
+  get('level-grid').onclick({ target: { closest: () => ({ dataset: { level: String(index) } }) } });
+  assert.equal(state().level, index); assert.equal(state().shotsLeft, level.shots);
+  assert.equal(state().targets, level.pieces.filter(p => p.target).length);
 });
 test('mute control and M shortcut update state without touching gameplay', () => {
+  const shots = state().shotsLeft;
   get('mute-button').click(); assert.equal(window.picnic.diagnostics().muted, true);
   assert.equal(get('mute-button').attrs['aria-pressed'], 'true');
-  window.emit('keydown', { key: 'm' }); assert.equal(window.picnic.diagnostics().muted, false); assert.equal(state().shotsLeft, 8);
+  window.emit('keydown', { key: 'm' }); assert.equal(window.picnic.diagnostics().muted, false); assert.equal(state().shotsLeft, shots);
 });
 test('resize and one render frame complete without exceptions', () => {
   window.emit('resize'); frame(10); frame(27); assert.ok(window.picnic.diagnostics().pixelWidth > 0);

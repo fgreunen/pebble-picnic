@@ -2,6 +2,8 @@
 const assert = require('node:assert/strict');
 const { createHost } = require('./ui-host.cjs');
 const P = require('../src/physics.js'), M = require('../vendor/matter.min.js');
+const { levelIndex } = require('../tools/physics-sandbox.cjs');
+const finale = levelIndex('snowy-grand-picnic');
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log(`PASS ${name}`); }
 const aim = h => h.window.picnic.getAim();
@@ -90,7 +92,7 @@ test('moving focus from the canvas to a button stops held adjustments and tensio
   }
 });
 test('Easy Mode bomb uses the same launch-based three-second fuse, with no aiming countdown', () => {
-  const h = createHost(); h.chooseLevel(4); h.chooseType('bomb'); easy(h); h.frames(4); assert.equal(h.state().bombs.length, 0);
+  const h = createHost(); h.chooseLevel(finale); h.chooseType('bomb'); easy(h); h.frames(4); assert.equal(h.state().bombs.length, 0);
   tap(h, ' '); const ball = h.world.activeProjectile; assert.equal(ball.game.detonateAt - ball.game.launchedAt, 3000);
   h.frames(2.9); assert.equal(h.state().explosions, 0); h.frames(.12); assert.ok(h.state().explosions >= 1);
 });
@@ -108,7 +110,7 @@ test('outlined trajectory is drawn in mouse and keyboard mode, including reduced
 });
 test('predicted free flight matches fixed-step launch positions for every type', () => {
   for (const type of Object.keys(P.projectiles)) {
-    const w = new P.GameWorld(4); assert.ok(w.launch(-70, 40, type)); const ball = w.activeProjectile; ball.collisionFilter.mask = 0;
+    const w = new P.GameWorld(finale); assert.ok(w.launch(-70, 40, type)); const ball = w.activeProjectile; ball.collisionFilter.mask = 0;
     const path = P.predictTrajectory(-70, 40, type); const pose = { ...ball.position };
     assert.ok(path.length > 120); near(path[0].x, pose.x); near(path[0].y, pose.y);
     for (let tick = 1; tick <= 100; tick++) { w.step(); near(path[tick].x, ball.position.x); near(path[tick].y, ball.position.y); }

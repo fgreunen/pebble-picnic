@@ -2,7 +2,14 @@
 const assert = require('node:assert/strict');
 const P = require('../src/physics.js'), M = require('../vendor/matter.min.js');
 const { createHost } = require('./ui-host.cjs');
-const { steps, fire } = require('../tools/physics-sandbox.cjs');
+const { steps, fire, levelIndex } = require('../tools/physics-sandbox.cjs');
+const finale = levelIndex('snowy-grand-picnic');
+const bridge = levelIndex('bridge-builders');
+const tall = levelIndex('tall-tumble');
+const dominoes = levelIndex('three-big-dominoes');
+const beach = levelIndex('beach-ball-party');
+const apple = levelIndex('apple-picnic');
+const rainbow = levelIndex('rainbow-fruit-roll');
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log(`PASS ${name}`); }
 const diagnostics = h => h.window.picnic.diagnostics();
@@ -58,10 +65,11 @@ test('a falling piece can pop a bubble without any change to its simulated motio
 });
 test('leaving optional bubbles unpopped still permits a normal adventure win', () => {
   const w = new P.GameWorld(0); w.bubbles = [{ x: 1200, y: 100, radius: 38, popped: false }];
-  fire(w, require('./solutions.json')[0][0]); assert.equal(w.state, 'won'); assert.equal(w.bubbles[0].popped, false);
+  for (const shot of require('./solutions.json')[0]) { if (w.state === 'ready') fire(w, shot); }
+  assert.equal(w.state, 'won'); assert.equal(w.bubbles[0].popped, false);
 });
 test('large bubbles reward five forgiving real ordinary aims in adventure and quick scenes', () => {
-  for (const [level, pull] of [[0, [-48, 56]], [5, [-56, 48]], [6, [-40, 48]], [7, [-56, 48]]]) {
+  for (const [level, pull] of [[0, [-48, 56]], [tall, [-56, 48]], [dominoes, [-40, 48]], [beach, [-56, 48]]]) {
     for (const [dx, dy] of [[0, 0], [-3, 0], [3, 0], [0, -3], [0, 3]]) {
       const w = new P.GameWorld(level); fire(w, { type: 'pebble', pull: [pull[0] + dx, pull[1] + dy], wait: 10000 });
       assert.equal(w.bubbles[0].popped, true, `level ${level}, offset ${dx},${dy}`);
@@ -78,7 +86,7 @@ test('immediately shattered blocks keep a short bounded face and Undo clears it'
   h.get('close-levels').click(); h.get('undo-button').click(); assert.equal(diagnostics(h).reactions, 0);
 });
 test('peekaboo starts hidden, greets once after a real cover shot and Undo restores placement', () => {
-  const h = createHost(); h.chooseLevel(5); const before = JSON.stringify(diagnostics(h).animals);
+  const h = createHost(); h.chooseLevel(tall); const before = JSON.stringify(diagnostics(h).animals);
   assert.equal(diagnostics(h).animals[0].revealed, false);
   h.grab(); h.release(-40, 8); h.frames(3);
   assert.equal(diagnostics(h).animals[0].revealed, true);
@@ -86,6 +94,15 @@ test('peekaboo starts hidden, greets once after a real cover shot and Undo resto
   h.get('undo-button').click(); assert.equal(JSON.stringify(diagnostics(h).animals), before);
   h.get('again-button').click(); assert.equal(diagnostics(h).animals[0].revealed, false);
   assert.notEqual(JSON.stringify(diagnostics(h).animals), before, 'Replay chooses the next prepared place');
+});
+test('one shot on Peekaboo porch reveals its bunny and collects both stars', () => {
+  const h = createHost(), [shot] = require('./quick-solutions.json')['peekaboo-porch'];
+  h.chooseLevel(levelIndex('peekaboo-porch')); h.get('motion-button').click();
+  const [bunny] = diagnostics(h).animals;
+  assert.equal(bunny.animal, 'bunny'); assert.equal(bunny.revealed, false);
+  h.grab(); h.release(...shot.pull); h.frames(shot.wait / 1000);
+  assert.equal(h.state().state, 'won'); assert.equal(h.state().launches, 1);
+  assert.equal(diagnostics(h).animals[0].revealed, true);
 });
 test('cosmetic picker cancels mouse aim without consuming ammo or advancing a shared turn', () => {
   const h = createHost(); h.get('mode-button').click(); h.grab(); h.move(-80, 16); face(h, 'bow');
@@ -98,7 +115,7 @@ test('cosmetic picker cancels mouse aim without consuming ammo or advancing a sh
   assert.equal(diagnostics(createHost({ storage: h.storage })).cosmetic, 'cap');
 });
 test('cosmetics do not change flight, fuse timers, selected type or finite inventory', () => {
-  const a = createHost(), b = createHost(); a.chooseLevel(3); b.chooseLevel(3);
+  const a = createHost(), b = createHost(); a.chooseLevel(bridge); b.chooseLevel(bridge);
   a.chooseType('bomb'); b.chooseType('bomb'); face(a, 'cap'); face(b, 'wink');
   a.grab(); b.grab(); a.release(-80, 16); b.release(-80, 16); a.frames(2); b.frames(2);
   assert.deepEqual(pose(a.world), pose(b.world)); assert.deepEqual(a.state(), b.state());
@@ -106,25 +123,25 @@ test('cosmetics do not change flight, fuse timers, selected type or finite inven
 });
 test('Quick play and Adventure tabs preserve all levels and Again is one action', () => {
   const h = createHost(); h.get('levels-button').click();
-  assert.ok(h.get('level-grid').innerHTML.includes('Snowy grand picnic')); assert.ok(!h.get('level-grid').innerHTML.includes('Tall tumble'));
+  assert.ok(h.get('level-grid').innerHTML.includes('First tumble')); assert.ok(!h.get('level-grid').innerHTML.includes('Tall tumble'));
   h.get('quick-tab').click(); assert.ok(h.get('level-grid').innerHTML.includes('Tall tumble'));
   assert.ok(h.get('level-grid').innerHTML.includes('Rainbow fruit roll'));
-  h.chooseLevel(5); assert.equal(h.get('again-button').hidden, false);
+  h.chooseLevel(tall); assert.equal(h.get('again-button').hidden, false);
   h.grab(); h.release(-40, 8); h.frames(6); assert.equal(h.state().state, 'won');
   assert.equal(h.get('retry-button').textContent, '↻ Again!'); h.get('retry-button').click();
-  assert.equal(h.state().level, 5); assert.equal(h.state().shotsLeft, 3); assert.equal(h.state().canUndo, false);
-  h.chooseLevel(4); assert.equal(h.get('again-button').hidden, true);
-  h.get('next-button').click(); assert.equal(h.get('level-picker').hidden, false); assert.equal(h.state().level, 4);
+  assert.equal(h.state().level, tall); assert.equal(h.state().shotsLeft, 3); assert.equal(h.state().canUndo, false);
+  h.chooseLevel(finale); assert.equal(h.get('again-button').hidden, true);
+  h.get('next-button').click(); assert.equal(h.get('level-picker').hidden, false); assert.equal(h.state().level, finale);
 });
 test('quick scenes share the Easy launch path and Undo restores shared turns', () => {
-  const h = createHost(); h.chooseLevel(5); h.get('mode-button').click(); h.get('easy-button').click();
+  const h = createHost(); h.chooseLevel(tall); h.get('mode-button').click(); h.get('easy-button').click();
   h.window.emit('keydown', { key: ' ', code: 'Space' }); assert.equal(h.state().launches, 1);
   assert.equal(diagnostics(h).turn, 2); h.frames(2.5); h.window.emit('keydown', { key: ' ', repeat: true });
   assert.equal(h.state().launches, 1); h.get('undo-button').click(); assert.equal(diagnostics(h).turn, 1);
   assert.equal(h.state().shotsLeft, 3); assert.equal(h.window.picnic.getAim().easy, true);
 });
 test('mute, reduced motion and map pause cover new feedback and fruit state', () => {
-  const h = createHost({ recordDrawing: true }); h.get('mute-button').click(); h.get('motion-button').click(); h.chooseLevel(8);
+  const h = createHost({ recordDrawing: true }); h.get('mute-button').click(); h.get('motion-button').click(); h.chooseLevel(apple);
   h.grab(); h.release(-80, 16); h.frames(4);
   assert.equal(diagnostics(h).effectSounds, 0); assert.equal(diagnostics(h).slowMotion, false);
   assert.ok(h.drawCalls.some(c => c[0] === 'fillText' && c[1] === '↗'));
@@ -141,7 +158,7 @@ test('reaction sound overlap is bounded and discarded feedback stops on Undo and
   h.grab(); h.release(-16, 0); h.get('restart-button').click(); assert.equal(diagnostics(h).effectSounds, 0);
 });
 test('blocked local storage still permits cosmetic choice and quick replay', () => {
-  const h = createHost({ storageBlocked: true }); face(h, 'wink'); h.chooseLevel(9); h.get('again-button').click();
+  const h = createHost({ storageBlocked: true }); face(h, 'wink'); h.chooseLevel(rainbow); h.get('again-button').click();
   assert.equal(diagnostics(h).cosmetic, 'wink'); assert.equal(h.state().shotsLeft, 4);
 });
 console.log(`\n${passed} toddler play checks passed.`);
